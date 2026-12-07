@@ -35,7 +35,7 @@ services:
   # ... your existing services ...
 
   koji-db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_DB: koji
       POSTGRES_USER: koji

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 from pathlib import Path
@@ -56,6 +57,33 @@ def _resolve_master_key() -> str:
     return new_key
 
 
+PGDATA_RECORD = "pgdata.json"
+
+
+def default_pgdata_volume(project: str) -> str:
+    return f"koji-{project}-pgdata"
+
+
+def recorded_pgdata_volume(project_dir: str) -> str | None:
+    """The pgdata volume recorded by a Postgres upgrade, if any (.koji/pgdata.json)."""
+    path = Path(project_dir) / KOJI_DIR / PGDATA_RECORD
+    try:
+        volume = json.loads(path.read_text()).get("volume")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return volume if isinstance(volume, str) and volume else None
+
+
+def record_pgdata_volume(project_dir: str, volume: str) -> None:
+    path = Path(project_dir) / KOJI_DIR / PGDATA_RECORD
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"volume": volume}, indent=2))
+
+
+def pgdata_volume(project: str, project_dir: str) -> str:
+    return recorded_pgdata_volume(project_dir) or default_pgdata_volume(project)
+
+
 # Registry for pre-built Koji images. Override the tag via cluster.version.
 GHCR_NAMESPACE = "ghcr.io/getkoji"
 
@@ -95,7 +123,7 @@ def generate_compose(config: KojiConfig, project_dir: str, dev: bool | None = No
     """Generate a docker-compose dict from a KojiConfig.
 
     Architecture:
-      koji-db        — Postgres 16 (required, always runs)
+      koji-db        — Postgres 17 (required, always runs)
       koji-api       — Hono/Node API server (connects to Postgres via @koji/db)
       koji-dashboard — Next.js dashboard (talks to koji-api)
       koji-parse     — Python docling service (document → markdown)
@@ -109,12 +137,13 @@ def generate_compose(config: KojiConfig, project_dir: str, dev: bool | None = No
     net = f"koji-{project}"
 
     db_port = cluster.db_port
+    pgdata = pgdata_volume(project, project_dir)
     db_url = f"postgres://koji:koji@koji-{project}-db:5432/koji"
 
     services: dict = {
         # ── Postgres ──
         "koji-db": {
-            "image": "postgres:16-alpine",
+            "image": "postgres:17-alpine",
             "container_name": f"koji-{project}-db",
             "ports": [f"127.0.0.1:{db_port}:5432"],
             "environment": {
@@ -123,7 +152,7 @@ def generate_compose(config: KojiConfig, project_dir: str, dev: bool | None = No
                 "POSTGRES_DB": "koji",
             },
             "volumes": [
-                f"koji-{project}-pgdata:/var/lib/postgresql/data",
+                f"{pgdata}:/var/lib/postgresql/data",
                 # Init scripts run on first boot (empty pgdata volume)
                 # only. packages/db/src/migrate.ts re-runs the same
                 # provisioning idempotently on every API boot so
@@ -328,7 +357,7 @@ def generate_compose(config: KojiConfig, project_dir: str, dev: bool | None = No
 
     # ── Volumes ──
     volumes: dict = {
-        f"koji-{project}-pgdata": {},
+        pgdata: {},
         f"koji-{project}-s3-data": {},
     }
     if svc_cfg.ollama:
