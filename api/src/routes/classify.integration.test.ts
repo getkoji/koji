@@ -89,7 +89,7 @@ describe("POST /api/classify (integration)", () => {
     ]);
     const res = await post(testApp(), buf, CONFIG);
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.label).toBe("invoice");
     expect(body.method).toBe("keyword");
     expect(body.tier_used).toBe(2);
@@ -100,14 +100,14 @@ describe("POST /api/classify (integration)", () => {
     const buf = await makePdf([["totally unrelated content about zebras"]]);
     const res = await post(testApp(), buf, CONFIG);
     expect(res.status).toBe(200);
-    expect((await res.json()).label).toBe("unknown");
+    expect(((await res.json()) as Record<string, unknown>).label).toBe("unknown");
   });
 
   it("returns 422 when nothing matches and on_unknown is reject", async () => {
     const buf = await makePdf([["totally unrelated content about zebras"]]);
     const res = await post(testApp(), buf, CONFIG.replace("on_unknown: return", "on_unknown: reject"));
     expect(res.status).toBe(422);
-    expect((await res.json()).error).toBe("no class matched");
+    expect(((await res.json()) as Record<string, unknown>).error).toBe("no class matched");
   });
 
   // oss-489: the route must hand its parse provider to the cascade, because

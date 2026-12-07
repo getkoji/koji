@@ -18,7 +18,7 @@ describe("normalizeConfig", () => {
     expect(cfg.maxTier).toBe(4);
     expect(cfg.onUnknown).toBe("return");
     expect(cfg.classes.map((c) => c.id)).toEqual(["invoice", "receipt"]);
-    expect(cfg.classes[0].description).toBe("a bill");
+    expect(cfg.classes[0]?.description).toBe("a bill");
   });
 
   it("accepts a class list with explicit ids", () => {
@@ -26,7 +26,7 @@ describe("normalizeConfig", () => {
       classes: [{ id: "a" }, { id: "b", window: 5 }],
     });
     expect(cfg.classes.map((c) => c.id)).toEqual(["a", "b"]);
-    expect(cfg.classes[1].window).toBe(5);
+    expect(cfg.classes[1]?.window).toBe(5);
   });
 
   it("reads cost controls from the `classify` block", () => {
@@ -137,9 +137,9 @@ classes:
 `);
     expect(cfg.name).toBe("inbound_mail");
     expect(cfg.maxTier).toBe(3);
-    expect(cfg.classes[0].id).toBe("invoice");
-    expect(cfg.classes[0].keywords).toEqual(["invoice", "amount due"]);
-    expect(cfg.classes[0].window).toBe(2);
+    expect(cfg.classes[0]?.id).toBe("invoice");
+    expect(cfg.classes[0]?.keywords).toEqual(["invoice", "amount due"]);
+    expect(cfg.classes[0]?.window).toBe(2);
   });
 
   it("throws a config error on malformed YAML", () => {

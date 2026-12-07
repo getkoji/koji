@@ -58,7 +58,7 @@ describe("scoreClasses", () => {
       ],
       3,
     );
-    expect(scores[0].id).toBe("invoice"); // 2/2 = 1.0 beats 2/3
-    expect(scores[0].score).toBeGreaterThan(scores[1].score);
+    expect(scores[0]?.id).toBe("invoice"); // 2/2 = 1.0 beats 2/3
+    expect(scores[0]?.score).toBeGreaterThan(scores[1]?.score ?? 0);
   });
 });

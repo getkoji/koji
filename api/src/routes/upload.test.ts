@@ -39,6 +39,8 @@ function createUploadApp(opts: {
       data: Buffer.from("test file content"),
       contentType: "application/pdf",
     }),
+    head: vi.fn().mockResolvedValue(null),
+    getRange: vi.fn().mockResolvedValue(null),
     ...opts.storage,
   };
 
@@ -140,7 +142,7 @@ describe("POST /api/upload/presign", () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.uploadUrl).toBe("https://s3.example.com/signed-put");
     expect(body.storageKey).toContain(`corpus/${TENANT_ID}/${SCHEMA_ID}/`);
     expect(body.storageKey).toMatch(/test\.pdf$/);
@@ -159,7 +161,7 @@ describe("POST /api/upload/presign", () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.storageKey).toContain(`test/${TENANT_ID}/ephemeral/`);
     expect(body.storageKey).toMatch(/invoice\.pdf$/);
   });
@@ -177,7 +179,7 @@ describe("POST /api/upload/presign", () => {
     });
 
     expect(res.status).toBe(400);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.error).toContain("schemaSlug");
   });
 
@@ -224,7 +226,7 @@ describe("POST /api/upload/presign", () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     // Spaces and parens should be replaced with underscores
     expect(body.storageKey).toMatch(/my_file__1_\.pdf$/);
   });
@@ -267,7 +269,7 @@ describe("POST /api/upload/complete", () => {
     });
 
     expect(res.status).toBe(201);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.id).toBe("ce-new");
     expect(body.filename).toBe("test.pdf");
   });
@@ -289,7 +291,7 @@ describe("POST /api/upload/complete", () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.id).toBe("ce-existing");
     // Should clean up the duplicate upload
     expect(mockStorage.delete).toHaveBeenCalledWith(storageKey);
@@ -329,7 +331,7 @@ describe("POST /api/upload/complete", () => {
     });
 
     expect(res.status).toBe(404);
-    const body = await res.json();
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.error).toContain("not found in storage");
   });
 

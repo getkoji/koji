@@ -45,7 +45,7 @@ describe("densityRank", () => {
     const ranked = densityRank(
       pages(["FAX COVER", "This is the full body of the actual document with lots of text."]),
     );
-    expect(ranked[0].page).toBe(2);
+    expect(ranked[0]?.page).toBe(2);
   });
 
   it("preserves document order for equal densities (stable)", () => {
