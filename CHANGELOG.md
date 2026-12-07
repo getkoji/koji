@@ -2,6 +2,29 @@
 
 Notable, user-visible changes. Newest first.
 
+## 0.124.0 — 2026-12-07
+
+**`koji start` now runs Postgres 17 and upgrades an existing Postgres 16 data
+volume for you.** Self-hosted Koji used to run `postgres:16-alpine`; a 17 server
+refuses to start on a data directory written by 16, so the image bump needs a
+data migration.
+
+On the first `koji start` after upgrading, if the project's `koji-<project>-pgdata`
+volume holds a Postgres 16 data directory, Koji dumps it with a 16 server,
+restores the dump into a new 17 volume (`koji-<project>-pgdata-17`), checks that
+every table's row count matches, and only then points the cluster at the new
+volume.
+
+- **How long it takes.** Roughly proportional to database size (a dump plus a
+  restore): minutes per tens of GB. `koji start` blocks until the upgrade is
+  done. Small databases take seconds.
+- **The old volume is kept.** It stays under its original name,
+  `koji-<project>-pgdata`, and Koji never deletes it. Once you are satisfied,
+  remove it with `docker volume rm koji-<project>-pgdata`; `koji start` prints
+  the exact command.
+- **A failed upgrade changes nothing.** If any step fails, `koji start` says
+  which one, and the cluster stays on the old volume, untouched.
+
 ## 0.123.0 — 2026-11-03
 
 **A table-backed array field can now be read by cell address instead of

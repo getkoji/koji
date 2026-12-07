@@ -80,7 +80,7 @@ async function createOn(server: string): Promise<TestDatabase> {
 
 async function startContainer(): Promise<TestDatabase> {
   const { PostgreSqlContainer } = await import("@testcontainers/postgresql");
-  const container = await new PostgreSqlContainer("postgres:16-alpine")
+  const container = await new PostgreSqlContainer("postgres:17-alpine")
     .withDatabase("koji_test")
     .withUsername("postgres")
     .withPassword("postgres")
