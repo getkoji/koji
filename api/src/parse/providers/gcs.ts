@@ -109,7 +109,7 @@ export class GcsClient {
         "Content-Type": contentType,
       },
       // Buffer is a Uint8Array subclass — an acceptable fetch body.
-      body: body as unknown as BodyInit,
+      body: body as unknown as RequestInit["body"],
     });
     if (!resp.ok) {
       const text = await resp.text().catch(() => "");
