@@ -90,28 +90,40 @@ function makeDeps(overrides?: Partial<ExecutorDeps>): ExecutorDeps {
   };
 }
 
-function linearPipeline(): CompiledPipeline {
+type PipelineInput = Omit<CompiledPipeline, 'terminalStepIds' | 'estimatedMaxCostPerDoc'>;
+
+/** Fill in the fields the compiler derives: steps with no outgoing edge, and total cost. */
+function compiled(input: PipelineInput): CompiledPipeline {
+  const sources = new Set(input.edges.map((e) => e.from));
   return {
-    id: 'pipe-1',
-    version: 1,
-    steps: [
-      { id: 'step-a', type: 'extract', config: { schema: 'invoice' } },
-      { id: 'step-b', type: 'tag', config: {} },
-    ],
-    edges: [{ from: 'step-a', to: 'step-b', condition: null, isDefault: false }],
-    entryStepId: 'step-a',
-    settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
+    ...input,
+    terminalStepIds: input.steps.filter((s) => !sources.has(s.id)).map((s) => s.id),
+    estimatedMaxCostPerDoc: input.steps.reduce((sum, s) => sum + s.costPerDoc, 0),
   };
 }
 
-function branchingPipeline(): CompiledPipeline {
-  return {
-    id: 'pipe-2',
+function linearPipeline(): CompiledPipeline {
+  return compiled({
+    name: 'pipe-1',
     version: 1,
     steps: [
-      { id: 'classify-step', type: 'classify', config: { mockLabel: 'invoice' } },
-      { id: 'extract-step', type: 'extract', config: { schema: 'invoice' } },
-      { id: 'tag-step', type: 'tag', config: {} },
+      { id: 'step-a', type: 'extract', config: { schema: 'invoice' }, costPerDoc: 0 },
+      { id: 'step-b', type: 'tag', config: {}, costPerDoc: 0 },
+    ],
+    edges: [{ from: 'step-a', to: 'step-b', condition: null, isDefault: false }],
+    entryStepId: 'step-a',
+    settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+  });
+}
+
+function branchingPipeline(): CompiledPipeline {
+  return compiled({
+    name: 'pipe-2',
+    version: 1,
+    steps: [
+      { id: 'classify-step', type: 'classify', config: { mockLabel: 'invoice' }, costPerDoc: 0 },
+      { id: 'extract-step', type: 'extract', config: { schema: 'invoice' }, costPerDoc: 0 },
+      { id: 'tag-step', type: 'tag', config: {}, costPerDoc: 0 },
     ],
     edges: [
       {
@@ -133,8 +145,8 @@ function branchingPipeline(): CompiledPipeline {
       },
     ],
     entryStepId: 'classify-step',
-    settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-  };
+    settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -190,14 +202,14 @@ describe('executePipeline', () => {
   it('terminal step returns completed status', async () => {
     const deps = makeDeps();
     // Single step, no edges
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-single',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-single',
       version: 1,
-      steps: [{ id: 'only-step', type: 'tag', config: {} }],
+      steps: [{ id: 'only-step', type: 'tag', config: {}, costPerDoc: 0 }],
       edges: [],
       entryStepId: 'only-step',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     const result = await executePipeline(pipeline, deps);
 
@@ -208,14 +220,14 @@ describe('executePipeline', () => {
 
   it('unknown step type returns failed status', async () => {
     const deps = makeDeps();
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-bad',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-bad',
       version: 1,
-      steps: [{ id: 'bad-step', type: 'extract' as never, config: {} }],
+      steps: [{ id: 'bad-step', type: 'extract' as never, config: {}, costPerDoc: 0 }],
       edges: [],
       entryStepId: 'bad-step',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     // Clear registry to simulate missing implementation
     const { registerStep: reg } = await import('../steps/registry');
@@ -337,14 +349,14 @@ describe('executePipeline', () => {
 
   it('missing step ID in pipeline returns failed', async () => {
     const deps = makeDeps();
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-missing',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-missing',
       version: 1,
-      steps: [{ id: 'step-a', type: 'extract', config: {} }],
+      steps: [{ id: 'step-a', type: 'extract', config: {}, costPerDoc: 0 }],
       edges: [{ from: 'step-a', to: 'step-ghost', condition: null, isDefault: false }],
       entryStepId: 'step-a',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     const result = await executePipeline(pipeline, deps);
 
@@ -366,14 +378,14 @@ describe('executePipeline', () => {
       getCompletedSteps: vi.fn().mockResolvedValue({ 'only-step': completedOutput }),
     });
 
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-single',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-single',
       version: 1,
-      steps: [{ id: 'only-step', type: 'tag', config: {} }],
+      steps: [{ id: 'only-step', type: 'tag', config: {}, costPerDoc: 0 }],
       edges: [],
       entryStepId: 'only-step',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     const result = await executePipeline(pipeline, deps);
 
@@ -388,14 +400,14 @@ describe('executePipeline', () => {
 
   it('parallel fan-out: executes all matching branches', async () => {
     const deps = makeDeps();
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-parallel',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-parallel',
       version: 1,
       steps: [
-        { id: 'classify', type: 'classify', config: { mockLabel: 'insurance' } },
-        { id: 'extract', type: 'extract', config: { schema: 'coi' } },
-        { id: 'tag', type: 'tag', config: {} },
-        { id: 'webhook', type: 'webhook', config: {} },
+        { id: 'classify', type: 'classify', config: { mockLabel: 'insurance' }, costPerDoc: 0 },
+        { id: 'extract', type: 'extract', config: { schema: 'coi' }, costPerDoc: 0 },
+        { id: 'tag', type: 'tag', config: {}, costPerDoc: 0 },
+        { id: 'webhook', type: 'webhook', config: {}, costPerDoc: 0 },
       ],
       edges: [
         {
@@ -419,8 +431,8 @@ describe('executePipeline', () => {
         { from: 'extract', to: 'webhook', condition: null, isDefault: false },
       ],
       entryStepId: 'classify',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     const result = await executePipeline(pipeline, deps);
     expect(result.status).toBe('completed');
@@ -437,13 +449,13 @@ describe('executePipeline', () => {
 
   it('parallel fan-out: default edge does not fire when conditional edges match', async () => {
     const deps = makeDeps();
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-default-skip',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-default-skip',
       version: 1,
       steps: [
-        { id: 'classify', type: 'classify', config: { mockLabel: 'invoice' } },
-        { id: 'extract', type: 'extract', config: { schema: 'invoice' } },
-        { id: 'tag', type: 'tag', config: {} },
+        { id: 'classify', type: 'classify', config: { mockLabel: 'invoice' }, costPerDoc: 0 },
+        { id: 'extract', type: 'extract', config: { schema: 'invoice' }, costPerDoc: 0 },
+        { id: 'tag', type: 'tag', config: {}, costPerDoc: 0 },
       ],
       edges: [
         {
@@ -465,8 +477,8 @@ describe('executePipeline', () => {
         },
       ],
       entryStepId: 'classify',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     const result = await executePipeline(pipeline, deps);
     const stepIds = result.stepOutputs.map((s) => s.stepId);
@@ -484,13 +496,13 @@ describe('executePipeline', () => {
     });
 
     const deps = makeDeps();
-    const pipeline: CompiledPipeline = {
-      id: 'pipe-branch-fail',
+    const pipeline: CompiledPipeline = compiled({
+      name: 'pipe-branch-fail',
       version: 1,
       steps: [
-        { id: 'start', type: 'classify', config: { mockLabel: 'insurance' } },
-        { id: 'gate-step', type: 'gate', config: {} },
-        { id: 'tag-step', type: 'tag', config: {} },
+        { id: 'start', type: 'classify', config: { mockLabel: 'insurance' }, costPerDoc: 0 },
+        { id: 'gate-step', type: 'gate', config: {}, costPerDoc: 0 },
+        { id: 'tag-step', type: 'tag', config: {}, costPerDoc: 0 },
       ],
       edges: [
         // Both unconditional — both should fire
@@ -498,8 +510,8 @@ describe('executePipeline', () => {
         { from: 'start', to: 'tag-step', condition: null, isDefault: false },
       ],
       entryStepId: 'start',
-      settings: { max_steps: 50, timeout_ms: 60000, on_no_match: 'skip' },
-    };
+      settings: { max_steps: 50, timeout_seconds: 60, on_no_match: 'fail' },
+    });
 
     const result = await executePipeline(pipeline, deps);
     const stepIds = result.stepOutputs.map((s) => s.stepId);

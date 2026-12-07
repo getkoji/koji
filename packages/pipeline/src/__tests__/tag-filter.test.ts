@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tagStep } from '../steps/tag.js';
 import { filterStep } from '../steps/filter.js';
-import type { StepContext } from '../step-types.js';
+import type { StepContext } from '../steps/types.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -251,7 +251,13 @@ describe('filterStep', () => {
   it('evaluates conditions against upstream step outputs', async () => {
     const ctx = makeContext({
       stepOutputs: {
-        classify: { output: { label: 'invoice', confidence: 0.95 } },
+        classify: {
+          stepId: 'classify',
+          stepType: 'classify',
+          output: { label: 'invoice', confidence: 0.95 },
+          durationMs: 0,
+          costUsd: 0,
+        },
       },
     });
 
