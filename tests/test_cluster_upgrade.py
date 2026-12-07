@@ -92,3 +92,57 @@ def test_no_16_volume_no_upgrade(env, monkeypatch, major):
     monkeypatch.setattr(pgupgrade, "upgrade_volume", lambda *a: pytest.fail("upgrade called"))
     cluster.start_cluster(env.cfg, config_path=env.path)
     assert _db_volumes(env)[0].startswith(f"{OLD}:")
+
+
+def _upgraded(env, monkeypatch):
+    """Run an upgrade; return the list of upgrade_volume calls and docker commands."""
+    upgrades: list[str] = []
+    docker: list[list[str]] = []
+    monkeypatch.setattr(pgupgrade, "detect_pg_major", lambda v: 16)
+
+    def upgrade(project, old, console):
+        upgrades.append(old)
+        return pgupgrade.UpgradeResult(new_volume=NEW, old_volume=old, tables_verified=1)
+
+    monkeypatch.setattr(pgupgrade, "upgrade_volume", upgrade)
+
+    def run(cmd, *a, **k):
+        docker.append(list(cmd))
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(cluster.subprocess, "run", run)
+    cluster.start_cluster(env.cfg, config_path=env.path)
+    assert upgrades == [OLD]
+    return upgrades, docker
+
+
+def _assert_not_resurrected(env, upgrades, docker):
+    env.calls.clear()
+    cluster.start_cluster(env.cfg, config_path=env.path)
+    assert upgrades == [OLD]  # upgrade_volume not called a second time
+    assert ["docker", "volume", "rm", OLD] not in docker  # old volume kept
+    assert _db_volumes(env)[0].startswith(f"{NEW}:")
+
+
+def test_clean_then_start_does_not_upgrade_again(env, monkeypatch):
+    upgrades, docker = _upgraded(env, monkeypatch)
+    cluster.start_cluster(env.cfg, clean=True, config_path=env.path)
+    assert ["docker", "volume", "rm", NEW] in docker
+    _assert_not_resurrected(env, upgrades, docker)
+
+
+def test_destroy_then_start_does_not_upgrade_again(env, monkeypatch):
+    upgrades, docker = _upgraded(env, monkeypatch)
+    cluster.destroy_cluster(config_path=env.path)
+    assert ["docker", "volume", "rm", NEW] in docker
+    _assert_not_resurrected(env, upgrades, docker)
+
+
+def test_clean_with_only_pgdata_record_removes_new_volume(env, monkeypatch):
+    upgrades, docker = _upgraded(env, monkeypatch)
+    (env.dir / ".koji" / "docker-compose.yaml").unlink()
+    docker.clear()
+    cluster.start_cluster(env.cfg, clean=True, config_path=env.path)
+    assert ["docker", "volume", "rm", NEW] in docker
+    assert upgrades == [OLD]
+    assert ["docker", "volume", "rm", OLD] not in docker

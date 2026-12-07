@@ -13,7 +13,7 @@ from rich.console import Console
 from cli.config import KojiConfig, load_config
 
 from . import pgupgrade
-from .compose import PGDATA_RECORD, default_pgdata_volume, record_pgdata_volume, recorded_pgdata_volume, write_compose
+from .compose import default_pgdata_volume, record_pgdata_volume, recorded_pgdata_volume, write_compose
 from .doctor import _port_available
 
 console = Console()
@@ -146,16 +146,17 @@ def _is_cluster_running(config: KojiConfig) -> bool:
 
 
 def _remove_upgraded_volume(project_dir: str) -> None:
-    """Remove the volume a Postgres upgrade created, and the record of it.
+    """Remove the volume a Postgres upgrade created, but keep the record of it.
 
-    `compose down -v` only removes volumes the compose file declares; the old
-    kept volume is intentionally not one of them.
+    The old Postgres 16 volume is kept and no longer declared in compose, so
+    `compose down -v` leaves it. The record must stay: without it the next
+    start sees the 16 volume again and upgrades it, bringing the data back.
+    With it, the next start uses a fresh, empty 17 volume under the same name.
     """
     volume = recorded_pgdata_volume(project_dir)
     if volume is None:
         return
     subprocess.run(["docker", "volume", "rm", volume], capture_output=True, check=False)
-    (Path(project_dir) / KOJI_DIR / PGDATA_RECORD).unlink(missing_ok=True)
 
 
 def _upgrade_pgdata_if_needed(config: KojiConfig, project_dir: str) -> None:
@@ -201,7 +202,10 @@ def start_cluster(config: KojiConfig, dev: bool = False, clean: bool = False, co
 
     # Clean start: destroy existing cluster data first
     if clean:
-        if (koji_dir / "docker-compose.yaml").exists():
+        if not (koji_dir / "docker-compose.yaml").exists():
+            # The volume may be known only from pgdata.json.
+            _remove_upgraded_volume(project_dir)
+        else:
             console.print(f"\n[bold yellow]Resetting cluster [cyan]{config.project}[/cyan]...[/bold yellow]")
             result = run_compose(["down", "-v", "--remove-orphans"], koji_dir)
             if result.returncode != 0:
