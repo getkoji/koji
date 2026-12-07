@@ -66,7 +66,7 @@ describe("short-doc bypass", () => {
     const result = await classifyChunksToSections(chunks, provider, TYPES);
 
     expect(result.sections).toHaveLength(1);
-    expect(result.sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(result.sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(result.classifierSkipped).toBe(true);
     expect(result.corrections).toBe(0);
     expect(provider.generate).not.toHaveBeenCalled();
@@ -78,9 +78,9 @@ describe("short-doc bypass", () => {
     const result = await classifyChunksToSections(chunks, provider, TYPES);
 
     expect(result.sections).toHaveLength(1);
-    expect(result.sections[0].type).toBe(FALLBACK_TYPE_ID);
-    expect(result.sections[0].startChunk).toBe(0);
-    expect(result.sections[0].endChunk).toBe(1);
+    expect(result.sections[0]?.type).toBe(FALLBACK_TYPE_ID);
+    expect(result.sections[0]?.startChunk).toBe(0);
+    expect(result.sections[0]?.endChunk).toBe(1);
     expect(result.classifierSkipped).toBe(true);
     expect(provider.generate).not.toHaveBeenCalled();
   });
@@ -144,13 +144,13 @@ describe("valid LLM response", () => {
     const result = await classifyChunksToSections(chunks, provider, TYPES);
 
     expect(result.sections).toHaveLength(2);
-    expect(result.sections[0].type).toBe("invoice");
-    expect(result.sections[0].startChunk).toBe(0);
-    expect(result.sections[0].endChunk).toBe(2);
-    expect(result.sections[0].chunks).toHaveLength(3);
-    expect(result.sections[1].type).toBe("coi");
-    expect(result.sections[1].startChunk).toBe(3);
-    expect(result.sections[1].endChunk).toBe(5);
+    expect(result.sections[0]?.type).toBe("invoice");
+    expect(result.sections[0]?.startChunk).toBe(0);
+    expect(result.sections[0]?.endChunk).toBe(2);
+    expect(result.sections[0]?.chunks).toHaveLength(3);
+    expect(result.sections[1]?.type).toBe("coi");
+    expect(result.sections[1]?.startChunk).toBe(3);
+    expect(result.sections[1]?.endChunk).toBe(5);
     expect(result.corrections).toBe(0);
   });
 });
@@ -165,28 +165,28 @@ describe("normalizeClassifierResponse", () => {
   it("failure 1: invalid JSON (null) → fallback", () => {
     const [sections, corrections] = normalizeClassifierResponse(null, 5, validTypes);
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(corrections).toBe(1);
   });
 
   it("failure 1: non-dict response → fallback", () => {
     const [sections, corrections] = normalizeClassifierResponse("not a dict" as any, 5, validTypes);
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(corrections).toBe(1);
   });
 
   it("failure 2: empty sections list → fallback", () => {
     const [sections, corrections] = normalizeClassifierResponse({ sections: [] }, 5, validTypes);
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(corrections).toBe(1);
   });
 
   it("failure 2: missing sections key → fallback", () => {
     const [sections, corrections] = normalizeClassifierResponse({ data: [] }, 5, validTypes);
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(corrections).toBe(1);
   });
 
@@ -218,7 +218,7 @@ describe("normalizeClassifierResponse", () => {
     );
     // Dropped, then fallback because nothing valid remains
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -231,7 +231,7 @@ describe("normalizeClassifierResponse", () => {
       validTypes,
     );
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -271,7 +271,7 @@ describe("normalizeClassifierResponse", () => {
     );
     // coi is entirely within invoice, so it's dropped
     expect(sections).toHaveLength(1);
-    expect(sections[0].type).toBe("invoice");
+    expect(sections[0]?.type).toBe("invoice");
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -287,11 +287,11 @@ describe("normalizeClassifierResponse", () => {
       validTypes,
     );
     expect(sections).toHaveLength(3);
-    expect(sections[0].type).toBe("invoice");
-    expect(sections[1].type).toBe(OTHER_TYPE_ID);
-    expect(sections[1].startChunk).toBe(2);
-    expect(sections[1].endChunk).toBe(3);
-    expect(sections[2].type).toBe("coi");
+    expect(sections[0]?.type).toBe("invoice");
+    expect(sections[1]?.type).toBe(OTHER_TYPE_ID);
+    expect(sections[1]?.startChunk).toBe(2);
+    expect(sections[1]?.endChunk).toBe(3);
+    expect(sections[2]?.type).toBe("coi");
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -304,10 +304,10 @@ describe("normalizeClassifierResponse", () => {
       validTypes,
     );
     expect(sections).toHaveLength(2);
-    expect(sections[0].type).toBe("invoice");
-    expect(sections[1].type).toBe(OTHER_TYPE_ID);
-    expect(sections[1].startChunk).toBe(3);
-    expect(sections[1].endChunk).toBe(4);
+    expect(sections[0]?.type).toBe("invoice");
+    expect(sections[1]?.type).toBe(OTHER_TYPE_ID);
+    expect(sections[1]?.startChunk).toBe(3);
+    expect(sections[1]?.endChunk).toBe(4);
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -320,10 +320,10 @@ describe("normalizeClassifierResponse", () => {
       validTypes,
     );
     expect(sections).toHaveLength(2);
-    expect(sections[0].type).toBe(OTHER_TYPE_ID);
-    expect(sections[0].startChunk).toBe(0);
-    expect(sections[0].endChunk).toBe(1);
-    expect(sections[1].type).toBe("invoice");
+    expect(sections[0]?.type).toBe(OTHER_TYPE_ID);
+    expect(sections[0]?.startChunk).toBe(0);
+    expect(sections[0]?.endChunk).toBe(1);
+    expect(sections[1]?.type).toBe("invoice");
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -338,8 +338,8 @@ describe("normalizeClassifierResponse", () => {
       5,
       validTypes,
     );
-    expect(sections[0].type).toBe("invoice");
-    expect(sections[1].type).toBe(OTHER_TYPE_ID);
+    expect(sections[0]?.type).toBe("invoice");
+    expect(sections[1]?.type).toBe(OTHER_TYPE_ID);
     expect(corrections).toBeGreaterThan(0);
   });
 
@@ -354,7 +354,7 @@ describe("normalizeClassifierResponse", () => {
       5,
       validTypes,
     );
-    expect(sections[1].type).toBe("other");
+    expect(sections[1]?.type).toBe("other");
     // No correction for "other" type
   });
 
@@ -399,7 +399,7 @@ describe("coalesceOtherSections", () => {
     ];
     const [result, dominant] = coalesceOtherSections(sections, 5, 0.5);
     expect(result).toHaveLength(1);
-    expect(result[0].type).toBe("invoice");
+    expect(result[0]?.type).toBe("invoice");
     expect(dominant).toBe("invoice");
   });
 
@@ -457,7 +457,7 @@ describe("LLM error handling", () => {
     const result = await classifyChunksToSections(chunks, provider, TYPES);
 
     expect(result.sections).toHaveLength(1);
-    expect(result.sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(result.sections[0]?.type).toBe(FALLBACK_TYPE_ID);
   });
 
   it("invalid JSON from LLM → fallback section", async () => {
@@ -466,7 +466,7 @@ describe("LLM error handling", () => {
     const result = await classifyChunksToSections(chunks, provider, TYPES);
 
     expect(result.sections).toHaveLength(1);
-    expect(result.sections[0].type).toBe(FALLBACK_TYPE_ID);
+    expect(result.sections[0]?.type).toBe(FALLBACK_TYPE_ID);
     expect(result.corrections).toBeGreaterThan(0);
   });
 
@@ -478,6 +478,6 @@ describe("LLM error handling", () => {
     const result = await classifyChunksToSections(chunks, provider, TYPES);
 
     expect(result.sections).toHaveLength(1);
-    expect(result.sections[0].type).toBe("invoice");
+    expect(result.sections[0]?.type).toBe("invoice");
   });
 });

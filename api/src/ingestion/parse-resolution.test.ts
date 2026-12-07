@@ -16,7 +16,7 @@ import {
   buildEffectiveParseProvider,
 } from "./process";
 import type { ParseConfig } from "../parse/factory";
-import type { ParseProvider } from "../parse/provider";
+import type { ParseEngine, ParseProvider } from "../parse/provider";
 
 const dockerConfig: ParseConfig = { backend: "docker", dockerUrl: "http://parse:8000" };
 const defaultProvider: ParseProvider = { parse: async () => ({ markdown: "", pages: 0, ocr_skipped: false, engine: "docling" }) };
@@ -24,7 +24,7 @@ const tenantProvider: ParseProvider = { parse: async () => ({ markdown: "", page
 
 /** Providers that announce which slot served a document, so a test can tell
  *  the tenant's vendor apart from the deployment default. */
-const namedProvider = (engine: string): ParseProvider => ({
+const namedProvider = (engine: ParseEngine): ParseProvider => ({
   parse: async () => ({ markdown: `parsed by ${engine}`, pages: 1, ocr_skipped: false, engine }),
 });
 
@@ -92,8 +92,8 @@ describe("buildEffectiveParseProvider — slot selection", () => {
   // platform's backend instead. The assertions above could not catch it:
   // "not the default provider" is true either way.
   it("routes a SCANNED document to the tenant's structured endpoint, not the deployment default", async () => {
-    const tenantVendor = namedProvider("tenant-docai");
-    const deploymentDefault = namedProvider("deployment-default-modal");
+    const tenantVendor = namedProvider("google-docai");
+    const deploymentDefault = namedProvider("docling");
 
     const result = await buildEffectiveParseProvider(dockerConfig, deploymentDefault, {
       provider: tenantVendor,
@@ -107,13 +107,13 @@ describe("buildEffectiveParseProvider — slot selection", () => {
       fileBuffer: Buffer.from("not-a-pdf"),
     });
 
-    expect(parsed.engine).toBe("tenant-docai");
-    expect(parsed.engine).not.toBe("deployment-default-modal");
+    expect(parsed.engine).toBe("google-docai");
+    expect(parsed.engine).not.toBe("docling");
   });
 
   it("still routes a scanned document to a markdown tenant endpoint", async () => {
-    const tenantVendor = namedProvider("tenant-markdown");
-    const result = await buildEffectiveParseProvider(dockerConfig, namedProvider("deployment-default-modal"), {
+    const tenantVendor = namedProvider("mistral-ocr");
+    const result = await buildEffectiveParseProvider(dockerConfig, namedProvider("docling"), {
       provider: tenantVendor,
       kind: "markdown",
     });
@@ -122,12 +122,12 @@ describe("buildEffectiveParseProvider — slot selection", () => {
       mimeType: "image/png",
       fileBuffer: Buffer.from("not-a-pdf"),
     });
-    expect(parsed.engine).toBe("tenant-markdown");
+    expect(parsed.engine).toBe("mistral-ocr");
   });
 
   it("leaves the deployment default serving scans when NO tenant endpoint resolves", async () => {
     // The dormant guarantee: an unconfigured tenant keeps the default backend.
-    const deploymentDefault = namedProvider("deployment-default-modal");
+    const deploymentDefault = namedProvider("docling");
     const result = await buildEffectiveParseProvider(dockerConfig, deploymentDefault, null);
     expect(result).toBe(deploymentDefault);
   });

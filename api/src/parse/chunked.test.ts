@@ -54,8 +54,8 @@ function makeMockProvider(opts: {
     }),
   };
 
-  provider.extractCoordinates = vi.fn(async () => ({ extracted: {}, text_map: [] }));
-  provider.renderRegion = vi.fn(async () => ({ image_base64: "abc" }));
+  provider.extractCoordinates = vi.fn(async () => ({ extracted: {}, has_text_layer: true }));
+  provider.renderRegion = vi.fn(async () => ({ image_base64: "abc", width: 1, height: 1 }));
 
   return provider;
 }
@@ -402,14 +402,14 @@ describe("ChunkedParseProvider", () => {
   it("proxies extractCoordinates to inner", async () => {
     const inner = makeMockProvider();
     const chunked = new ChunkedParseProvider(inner, {});
-    await chunked.extractCoordinates!({ fileBuffer: PDF_BUFFER, field: "test", page: 1, bbox: { x: 0, y: 0, w: 1, h: 1 } });
+    await chunked.extractCoordinates!({ fileBuffer: PDF_BUFFER, mappings: { test: { page: 1, x: 0, y: 0, w: 1, h: 1 } } });
     expect(inner.extractCoordinates).toHaveBeenCalledTimes(1);
   });
 
   it("proxies renderRegion to inner", async () => {
     const inner = makeMockProvider();
     const chunked = new ChunkedParseProvider(inner, {});
-    await chunked.renderRegion!({ fileBuffer: PDF_BUFFER, page: 1, bbox: { x: 0, y: 0, w: 1, h: 1 } });
+    await chunked.renderRegion!({ fileBuffer: PDF_BUFFER, page: 1, x: 0, y: 0, w: 1, h: 1 });
     expect(inner.renderRegion).toHaveBeenCalledTimes(1);
   });
 });
