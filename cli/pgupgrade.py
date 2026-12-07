@@ -140,12 +140,14 @@ def _psql(container: str, user: str, db: str, *extra: str, **kw: Any) -> str:
     )
 
 
-def _wait_ready(container: str, user: str, attempts: int = 60, delay: float = 1.0) -> None:
+def _wait_ready(container: str, user: str, attempts: int = 60, delay: float = 1.0, host: str | None = None) -> None:
     last = ""
     for _ in range(attempts):
         try:
-            # The entrypoint runs a temporary server first; make sure we can query.
-            _psql(container, user, "postgres", "-c", "SELECT 1")
+            # On a fresh volume the entrypoint first runs a temporary server that listens on the
+            # unix socket only. Passing a TCP host means only the final server satisfies this.
+            args = ["-h", host] if host else []
+            _psql(container, user, "postgres", *args, "-c", "SELECT 1")
             return
         except DockerError as exc:
             last = exc.output
@@ -263,7 +265,7 @@ def upgrade_volume(project: str, old_volume: str, console: Any) -> UpgradeResult
                 NEW_IMAGE,
             ]
         )
-        _wait_ready(new_ctr, NEW_SUPERUSER)
+        _wait_ready(new_ctr, NEW_SUPERUSER, host="127.0.0.1")
 
         step = "restore"
         console.print(f"Restoring into {new_volume} with Postgres 17...")

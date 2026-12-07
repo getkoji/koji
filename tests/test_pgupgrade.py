@@ -122,6 +122,16 @@ def test_upgrade_runs_steps_in_order(fake):
     _temp_containers_removed(f)
 
 
+def test_new_server_readiness_uses_tcp(fake):
+    f = fake()
+    upgrade_volume("p", "old", FakeConsole())
+    probes = [c for c in f.calls if c[0] == "exec" and "SELECT 1" in c]
+    new_probes = [c for c in probes if "-17-" in c[2]]
+    assert new_probes
+    for c in new_probes:
+        assert c[c.index("-h") + 1] == "127.0.0.1"
+
+
 def test_row_count_mismatch(fake):
     f = fake(new_counts=[("public.t", 4), ("public.u", 0)])
     with pytest.raises(PgUpgradeError, match="public.t"):
