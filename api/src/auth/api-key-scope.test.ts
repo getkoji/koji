@@ -153,7 +153,7 @@ describe("API-key project scoping (oss-433)", () => {
       const app = createApp({ ...base, projectsBySlug: new Map([["p2", P2]]) });
       const res = await app.request("/api/schemas", { headers: hdrs("p2") });
       expect(res.status).toBe(403);
-      expect((await res.json()).error).toMatch(/not scoped to that project/i);
+      expect(((await res.json()) as { error: string }).error).toMatch(/not scoped to that project/i);
     });
 
     it("still 404s for a slug that does not exist in the tenant", async () => {
@@ -191,7 +191,7 @@ describe("API-key project scoping (oss-433)", () => {
     it("403s for a project outside its grant set", async () => {
       const res = await createApp(base).request("/api/schemas", { headers: hdrs("p3") });
       expect(res.status).toBe(403);
-      expect((await res.json()).error).toMatch(/not scoped to that project/i);
+      expect(((await res.json()) as { error: string }).error).toMatch(/not scoped to that project/i);
     });
 
     it("defaults to its bound project with no header", async () => {

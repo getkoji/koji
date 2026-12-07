@@ -114,7 +114,7 @@ function createApp(opts: { masterKey?: string | null } = {}) {
     c.set("principal", { userId: USER, email: "test@koji.dev", name: "Test" } as any);
     c.set("grants", new Set(["webhook:read", "webhook:write"]));
     c.set("roles", ["owner"]);
-    c.set("masterKey", "masterKey" in opts ? opts.masterKey : MASTER_KEY);
+    c.set("masterKey", "masterKey" in opts ? (opts.masterKey ?? null) : MASTER_KEY);
     // requireQuantityGate consults c.get("billing").checkQuantityGate.
     // Stub a billing adapter that never refuses.
     c.set("billing", {

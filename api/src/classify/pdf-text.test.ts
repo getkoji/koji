@@ -29,15 +29,15 @@ describe("readPdfWindow (real pdfjs)", () => {
     const { totalPages, pages } = await readPdfWindow(buf, 2, "head");
     expect(totalPages).toBe(3);
     expect(pages.map((p) => p.page)).toEqual([1, 2]);
-    expect(pages[0].text).toContain("alpha");
-    expect(pages[1].text).toContain("bravo");
+    expect(pages[0]?.text).toContain("alpha");
+    expect(pages[1]?.text).toContain("bravo");
   });
 
   it("extracts head and tail pages for head_and_tail", async () => {
     const buf = await makePdf([["alpha"], ["bravo"], ["charlie"], ["delta"]]);
     const { pages } = await readPdfWindow(buf, 2, "head_and_tail");
     expect(pages.map((p) => p.page)).toEqual([1, 4]);
-    expect(pages[1].text).toContain("delta");
+    expect(pages[1]?.text).toContain("delta");
   });
 
   it("returns no pages for a non-PDF buffer", async () => {
