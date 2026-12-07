@@ -12,7 +12,8 @@ from rich.console import Console
 
 from cli.config import KojiConfig, load_config
 
-from .compose import write_compose
+from . import pgupgrade
+from .compose import PGDATA_RECORD, default_pgdata_volume, record_pgdata_volume, recorded_pgdata_volume, write_compose
 from .doctor import _port_available
 
 console = Console()
@@ -144,6 +145,45 @@ def _is_cluster_running(config: KojiConfig) -> bool:
     return check_health(server_url)
 
 
+def _remove_upgraded_volume(project_dir: str) -> None:
+    """Remove the volume a Postgres upgrade created, and the record of it.
+
+    `compose down -v` only removes volumes the compose file declares; the old
+    kept volume is intentionally not one of them.
+    """
+    volume = recorded_pgdata_volume(project_dir)
+    if volume is None:
+        return
+    subprocess.run(["docker", "volume", "rm", volume], capture_output=True, check=False)
+    (Path(project_dir) / KOJI_DIR / PGDATA_RECORD).unlink(missing_ok=True)
+
+
+def _upgrade_pgdata_if_needed(config: KojiConfig, project_dir: str) -> None:
+    """Upgrade a Postgres 16 pgdata volume to 17 before the cluster starts."""
+    if recorded_pgdata_volume(project_dir) is not None:
+        return  # already upgraded
+    old_volume = default_pgdata_volume(config.project)
+    try:
+        major = pgupgrade.detect_pg_major(old_volume)
+        if major != 16:
+            return
+        console.print(
+            f"  [yellow]Volume {old_volume} holds Postgres 16 data; upgrading it to Postgres 17.[/yellow]\n"
+            "  This may take a while on large databases. Your data stays on the old volume until it is done."
+        )
+        result = pgupgrade.upgrade_volume(config.project, old_volume, console)
+    except (pgupgrade.PgUpgradeError, pgupgrade.DockerError) as exc:
+        console.print(f"[red]Postgres upgrade failed:[/red] {exc}")
+        console.print(f"  The cluster remains on the old volume {old_volume}, untouched. Nothing was started.")
+        raise SystemExit(1) from exc
+    if result is None:
+        return
+    record_pgdata_volume(project_dir, result.new_volume)
+    console.print(f"  [green]Upgraded to Postgres 17; data is now in volume {result.new_volume}.[/green]")
+    console.print(f"  The old volume {result.old_volume} was kept. Once you are satisfied, remove it with:")
+    console.print(f"    {result.remove_old_command()}\n")
+
+
 def start_cluster(config: KojiConfig, dev: bool = False, clean: bool = False, config_path: Path | None = None) -> None:
     """Start the Koji cluster.
 
@@ -168,6 +208,7 @@ def start_cluster(config: KojiConfig, dev: bool = False, clean: bool = False, co
                 console.print(f"[red]Reset failed:[/red]\n{result.stderr}")
                 raise SystemExit(1)
             (koji_dir / "cluster.json").unlink(missing_ok=True)
+            _remove_upgraded_volume(project_dir)
             console.print("  Removed containers, volumes, and state.\n")
 
     # If cluster is already running, show status instead of re-starting
@@ -188,6 +229,8 @@ def start_cluster(config: KojiConfig, dev: bool = False, clean: bool = False, co
     check_port_conflicts(config)
 
     console.print(f"\n[bold]Starting Koji cluster [cyan]{config.project}[/cyan]...[/bold]\n")
+
+    _upgrade_pgdata_if_needed(config, project_dir)
 
     # Generate docker-compose
     compose_path = write_compose(config, project_dir, str(koji_dir), dev=dev_mode)
@@ -274,6 +317,8 @@ def destroy_cluster(config_path: Path | None = None) -> None:
     if result.returncode != 0:
         console.print(f"[red]Destroy failed:[/red]\n{result.stderr}")
         raise SystemExit(1)
+
+    _remove_upgraded_volume(project_dir)
 
     # Remove the generated compose file and state
     (koji_dir / "docker-compose.yaml").unlink(missing_ok=True)

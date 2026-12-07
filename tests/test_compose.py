@@ -221,3 +221,22 @@ class TestDevMode:
         compose = generate_compose(config, PROJECT_DIR, dev=False)
         assert "image" in compose["services"]["koji-api"]
         assert "build" not in compose["services"]["koji-api"]
+
+
+class TestPostgresImageAndVolume:
+    def test_db_image_is_postgres_17(self):
+        compose = generate_compose(KojiConfig(project="test"), "/tmp/koji-no-record")
+        assert compose["services"]["koji-db"]["image"] == "postgres:17-alpine"
+
+    def test_default_pgdata_volume(self, tmp_path):
+        compose = generate_compose(KojiConfig(project="test"), str(tmp_path))
+        assert "koji-test-pgdata:/var/lib/postgresql/data" in compose["services"]["koji-db"]["volumes"]
+        assert "koji-test-pgdata" in compose["volumes"]
+
+    def test_recorded_pgdata_volume_is_used(self, tmp_path):
+        (tmp_path / ".koji").mkdir()
+        (tmp_path / ".koji" / "pgdata.json").write_text('{"volume": "koji-test-pgdata-17"}')
+        compose = generate_compose(KojiConfig(project="test"), str(tmp_path))
+        assert "koji-test-pgdata-17:/var/lib/postgresql/data" in compose["services"]["koji-db"]["volumes"]
+        assert "koji-test-pgdata-17" in compose["volumes"]
+        assert "koji-test-pgdata" not in compose["volumes"]
