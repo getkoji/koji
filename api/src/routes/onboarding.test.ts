@@ -7,6 +7,8 @@ import { resolvePermissions } from "../auth/roles";
  * prevents orphan tenants and ensures correct role/permission resolution.
  */
 
+const withDefaultRole = (role: string | undefined): string => role ?? "org:member";
+
 describe("JIT provisioning for Clerk org members", () => {
   it("Clerk admin maps to tenant-admin role", () => {
     const orgRole = "org:admin";
@@ -25,7 +27,7 @@ describe("JIT provisioning for Clerk org members", () => {
   });
 
   it("undefined orgRole defaults to org:member → schema-editor", () => {
-    const orgRole = (undefined as string | undefined) ?? "org:member";
+    const orgRole = withDefaultRole(undefined);
     const kojiRoles = orgRole.includes("admin") || orgRole.includes("owner")
       ? ["tenant-admin"]
       : ["schema-editor"];

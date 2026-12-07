@@ -414,7 +414,7 @@ describe("intelligentExtract", () => {
 
       expect(result.extracted.items).toEqual([{ name: "Alpha" }, { name: "Beta" }, { name: "Gamma" }]);
       // Index-aligned across the merged array — appended row included.
-      expect(result.source_texts.items).toEqual(["Alpha 100", "Beta 200", "Gamma 300"]);
+      expect(result.source_texts?.items).toEqual(["Alpha 100", "Beta 200", "Gamma 300"]);
     });
   });
 

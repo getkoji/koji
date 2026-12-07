@@ -632,7 +632,8 @@ modelProviders.patch("/:id", requires("endpoint:write"), async (c) => {
           403,
         );
       }
-      newProjectId = wantShared ? null : requireProjectId(c);
+      const targetProjectId = wantShared ? null : requireProjectId(c);
+      newProjectId = targetProjectId;
       // The target scope has its own one-slug-per-scope index; a collision
       // there would otherwise surface as a raw constraint violation.
       const [clash] = await withRLS(db, { tenantId, projectId: getProjectId(c) }, (tx) =>
@@ -643,9 +644,9 @@ modelProviders.patch("/:id", requires("endpoint:write"), async (c) => {
             and(
               eq(schema.modelEndpoints.slug, existing.slug),
               ne(schema.modelEndpoints.id, endpointId),
-              newProjectId === null
+              targetProjectId === null
                 ? sql`project_id IS NULL`
-                : eq(schema.modelEndpoints.projectId, newProjectId),
+                : eq(schema.modelEndpoints.projectId, targetProjectId),
               sql`deleted_at IS NULL`,
             ),
           )

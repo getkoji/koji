@@ -303,8 +303,8 @@ describe("resolveWaveFields", () => {
       },
     };
     const result = resolveWaveFields(schema, ["a", "c"], {});
-    expect(Object.keys(result.fields)).toEqual(["a", "c"]);
-    expect(result.fields.b).toBeUndefined();
+    expect(Object.keys(result.fields ?? {})).toEqual(["a", "c"]);
+    expect(result.fields?.b).toBeUndefined();
   });
 
   it("preserves non-field schema properties", () => {
@@ -333,7 +333,7 @@ describe("resolveWaveFields", () => {
       },
     };
     const result = resolveWaveFields(schema, ["date"], { form_type: "10-K" });
-    expect(result.fields.date.extraction_hint).toBe("Fiscal year ended");
+    expect(result.fields?.date?.extraction_hint).toBe("Fiscal year ended");
   });
 
   it("does not mutate the original schemaDef", () => {
@@ -364,7 +364,7 @@ describe("resolveWaveFields", () => {
       },
     };
     const result = resolveWaveFields(schema, ["a", "nonexistent"], {});
-    expect(Object.keys(result.fields)).toEqual(["a"]);
+    expect(Object.keys(result.fields ?? {})).toEqual(["a"]);
   });
 
   it("omits fields whose skip_unless condition is not met", () => {
@@ -380,7 +380,7 @@ describe("resolveWaveFields", () => {
     };
     // Parent extracted as 10-K → period_date_of_report omitted
     const result = resolveWaveFields(schema, ["period_date_of_report"], { form_type: "10-K" });
-    expect(Object.keys(result.fields)).toEqual([]);
+    expect(Object.keys(result.fields ?? {})).toEqual([]);
   });
 
   it("keeps fields whose skip_unless condition is met", () => {
@@ -395,7 +395,7 @@ describe("resolveWaveFields", () => {
       },
     };
     const result = resolveWaveFields(schema, ["period_date_of_report"], { form_type: "8-K" });
-    expect(Object.keys(result.fields)).toEqual(["period_date_of_report"]);
+    expect(Object.keys(result.fields ?? {})).toEqual(["period_date_of_report"]);
   });
 });
 

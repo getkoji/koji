@@ -293,7 +293,7 @@ describe("classifyStep.run", () => {
       endpoints: { call: callFn },
     });
 
-    const result = await classifyStep.run(ctx, makeConfig({ method: "keyword" }));
+    const result = await classifyStep.run(ctx, { ...makeConfig({ method: "keyword" }) });
     expect(result.ok).toBe(true);
     expect(result.output.method).toBe("keyword");
     expect(result.output.label).toBe("invoice");
@@ -307,7 +307,7 @@ describe("classifyStep.run", () => {
       },
     });
 
-    const result = await classifyStep.run(ctx, makeConfig({ method: "keyword" }));
+    const result = await classifyStep.run(ctx, { ...makeConfig({ method: "keyword" }) });
     expect(result.ok).toBe(true);
     expect(result.output.label).toBe("other"); // last label
     expect(result.output.confidence).toBe(0.5);
@@ -329,7 +329,7 @@ describe("classifyStep.run", () => {
       endpoints: { call: callFn },
     });
 
-    const result = await classifyStep.run(ctx, makeConfig({ method: "llm" }));
+    const result = await classifyStep.run(ctx, { ...makeConfig({ method: "llm" }) });
     expect(result.ok).toBe(true);
     expect(result.output.method).toBe("llm");
     expect(result.output.label).toBe("contract");
@@ -354,7 +354,7 @@ describe("classifyStep.run", () => {
 
     const result = await classifyStep.run(
       ctx,
-      makeConfig({ method: "keyword_then_llm" }),
+      { ...makeConfig({ method: "keyword_then_llm" }) },
     );
     // Keywords don't match → falls through to LLM
     expect(result.output.method).toBe("llm");
@@ -372,7 +372,7 @@ describe("classifyStep.run", () => {
 
     const result = await classifyStep.run(
       ctx,
-      makeConfig({ method: "keyword_then_llm" }),
+      { ...makeConfig({ method: "keyword_then_llm" }) },
     );
     expect(result.output.method).toBe("keyword");
     expect(result.output.label).toBe("contract");

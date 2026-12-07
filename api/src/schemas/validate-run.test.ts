@@ -139,8 +139,8 @@ describe("checkRunSanity", () => {
     // being published as a perfect schema.
     const result = computeValidateResult(
       [
-        { entryId: "e1", filename: "a.pdf", groundTruth: {}, extracted: { policy: "X-1" }, confidence: {} },
-        { entryId: "e2", filename: "b.pdf", groundTruth: {}, extracted: { policy: "Y-2" }, confidence: {} },
+        { entryId: "e1", filename: "a.pdf", groundTruth: {}, extracted: { policy: "X-1" }, confidenceScores: {} },
+        { entryId: "e2", filename: "b.pdf", groundTruth: {}, extracted: { policy: "Y-2" }, confidenceScores: {} },
       ],
       new Map(),
       1,
