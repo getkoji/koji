@@ -197,15 +197,16 @@ export function normalizeClassifierResponse(
       continue;
     }
 
-    let stype = (entry as Record<string, unknown>).type;
+    const rawType = (entry as Record<string, unknown>).type;
     const start = (entry as Record<string, unknown>).start_chunk;
     const end = (entry as Record<string, unknown>).end_chunk;
     const confRaw = (entry as Record<string, unknown>).confidence ?? 0;
 
-    if (typeof stype !== "string" || !stype.trim()) {
+    if (typeof rawType !== "string" || !rawType.trim()) {
       corrections++;
       continue;
     }
+    let stype: string = rawType;
     if (typeof start !== "number" || typeof end !== "number") {
       corrections++;
       continue;
@@ -257,7 +258,7 @@ export function normalizeClassifierResponse(
     } else {
       cleaned.push(entry);
     }
-    lastEnd = cleaned[cleaned.length - 1].end;
+    lastEnd = cleaned[cleaned.length - 1]!.end;
   }
 
   if (cleaned.length === 0) {
@@ -333,19 +334,25 @@ export function coalesceOtherSections(
     if (s.type === OTHER_TYPE_ID || s.type === FALLBACK_TYPE_ID) continue;
     const count = s.endChunk - s.startChunk + 1;
     chunksByType[s.type] = (chunksByType[s.type] ?? 0) + count;
-    confByType[s.type] = confByType[s.type] ?? [];
-    confByType[s.type].push(s.confidence);
+    const confs = confByType[s.type] ?? [];
+    confs.push(s.confidence);
+    confByType[s.type] = confs;
   }
 
   const typeKeys = Object.keys(chunksByType);
   if (typeKeys.length === 0) return [sections, null];
 
-  let dominantType = typeKeys[0];
+  let dominantType = typeKeys[0]!;
+  let dominantCount = chunksByType[dominantType] ?? 0;
   for (const t of typeKeys) {
-    if (chunksByType[t] > chunksByType[dominantType]) dominantType = t;
+    const n = chunksByType[t] ?? 0;
+    if (n > dominantCount) {
+      dominantType = t;
+      dominantCount = n;
+    }
   }
 
-  const dominantFraction = chunksByType[dominantType] / totalChunks;
+  const dominantFraction = dominantCount / totalChunks;
   if (dominantFraction < threshold) return [sections, null];
 
   const confs = confByType[dominantType] ?? [0];

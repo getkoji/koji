@@ -856,7 +856,7 @@ jobs.post("/:slug/documents/:docId/fail", requires("job:run"), async (c) => {
   const slug = c.req.param("slug")!;
   const docId = c.req.param("docId")!;
 
-  const body = await c.req.json<{ reason?: string }>().catch(() => ({}));
+  const body = await c.req.json<{ reason?: string }>().catch((): { reason?: string } => ({}));
   const reason = body.reason ?? "Manually failed by operator";
 
   const [doc] = await withRLS(db, { tenantId, projectId: getProjectId(c) }, (tx) =>
