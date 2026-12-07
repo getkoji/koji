@@ -12,11 +12,10 @@
  * started between 2026-06-30 and 2026-07-23 — up to eight weeks stale.
  */
 import { randomUUID } from "node:crypto";
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { startTestDatabase, type TestDatabase } from "@koji/db/test-database";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { createDb, schema, type Db } from "@koji/db";
-import { runMigrations } from "@koji/db/migrate";
 
 const createdNotifications: Array<{ tenantId: string; notification: any }> = [];
 
@@ -33,7 +32,7 @@ vi.mock("../webhooks/emit", () => ({
 
 const { sweepStuckSchemaRuns, sweepStuckJobs, SCHEMA_RUN_MAX_MS } = await import("./sweeper");
 
-let container: StartedPostgreSqlContainer;
+let pg: TestDatabase;
 let db: Db;
 
 const tenantId = randomUUID();
@@ -82,13 +81,8 @@ async function runRow(id: string) {
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer("postgres:16-alpine")
-    .withDatabase("koji_test")
-    .withUsername("postgres")
-    .withPassword("postgres")
-    .start();
-  await runMigrations(container.getConnectionUri());
-  db = createDb(container.getConnectionUri(), { max: 4 });
+  pg = await startTestDatabase();
+  db = createDb(pg.url, { max: 4 });
 
   await db.insert(schema.tenants).values({
     id: tenantId,
@@ -145,7 +139,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  await container?.stop();
+  await pg?.stop();
 });
 
 beforeEach(async () => {

@@ -7,15 +7,14 @@
  * exercised through the same policies production hits.
  */
 import { randomUUID } from "node:crypto";
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { startTestDatabase, type TestDatabase } from "@koji/db/test-database";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { createDb, schema, withRLS, type Db } from "@koji/db";
-import { runMigrations } from "@koji/db/migrate";
 import { deriveCredentialId } from "../routes/model-providers";
 import { moveResource } from "./move";
 
-let container: StartedPostgreSqlContainer;
+let pg: TestDatabase;
 let rootDb: Db;
 let db: Db; // app_user connection — RLS enforced
 
@@ -36,10 +35,8 @@ async function reseed() {
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer("postgres:16-alpine")
-    .withDatabase("koji_test").withUsername("postgres").withPassword("postgres").start();
-  const rootUrl = container.getConnectionUri();
-  await runMigrations(rootUrl);
+  pg = await startTestDatabase();
+  const rootUrl = pg.url;
   rootDb = createDb(rootUrl, { max: 2 });
   await rootDb.execute(sql`
     DO $$ BEGIN
@@ -50,9 +47,9 @@ beforeAll(async () => {
     GRANT USAGE ON SCHEMA public TO app_user;
     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
-    GRANT app_user TO postgres;
+    GRANT app_user TO CURRENT_USER;
   `);
-  db = createDb(rootUrl.replace("postgres://postgres:postgres@", "postgres://app_user:app_user@"), { max: 5 });
+  db = createDb(pg.appUrl, { max: 5 });
 
   await rootDb.execute(sql`INSERT INTO tenants (id, slug, display_name) VALUES (${tenant}::uuid, 't', 'T')`);
   await rootDb.execute(sql`INSERT INTO users (id, email, auth_provider, auth_provider_id) VALUES (${user}::uuid, 'u@x.com', 'local', 'u')`);
@@ -61,7 +58,7 @@ beforeAll(async () => {
     (${projB}::uuid, ${tenant}::uuid, 'proj-b', 'B', ${user}::uuid)`);
 }, 120_000);
 
-afterAll(async () => { await container?.stop(); }, 60_000);
+afterAll(async () => { await pg?.stop(); }, 60_000);
 
 beforeEach(reseed);
 

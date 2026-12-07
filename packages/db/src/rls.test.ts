@@ -1,7 +1,7 @@
 /**
  * Round-trip RLS test.
  *
- * Spins up a real Postgres instance via Testcontainers, applies the full
+ * Opens a fresh Postgres database (`startTestDatabase`), applies the full
  * migration stream (CREATE TABLE + 0001_rls.sql), seeds two tenants, inserts
  * a row per tenant into every tenant-scoped table, and asserts that
  * `withRLS(tenantA, ...)` sees only tenant A's rows — with zero leakage
@@ -22,14 +22,13 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { startTestDatabase, type TestDatabase } from "./test-database";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { createDb, PROJECT_NULLABLE_RLS_TABLES, PROJECT_RLS_TABLES, RLS_POLICIES, schema, withRLS, type Db } from "./index";
-import { runMigrations } from "./migrate";
 
-let container: StartedPostgreSqlContainer;
+let pg: TestDatabase;
 let rootDb: Db;
 let db: Db;
 /** DB connected as the owner role (like Neon), uses SET LOCAL ROLE app_user */
@@ -44,17 +43,12 @@ const defaultProjectA = randomUUID();
 const defaultProjectB = randomUUID();
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer("postgres:16-alpine")
-    .withDatabase("koji_test")
-    .withUsername("postgres")
-    .withPassword("postgres")
-    .start();
+  pg = await startTestDatabase();
 
-  const rootUrl = container.getConnectionUri();
-  await runMigrations(rootUrl);
+  const rootUrl = pg.url;
 
-  // RLS does not apply to Postgres superusers (`BYPASSRLS`). Testcontainers
-  // provisions the DB with a superuser, so we create a non-superuser role
+  // RLS does not apply to Postgres superusers (`BYPASSRLS`). The test
+  // database is opened as a superuser, so we create a non-superuser role
   // (`app_user`) that represents the runtime identity used by the hosted
   // platform (and any self-hosted install worth running). All runtime-style
   // queries in this test go through `db` connected as `app_user`.
@@ -71,11 +65,10 @@ beforeAll(async () => {
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
     ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
     -- Allow the owner role to SET ROLE to app_user (production Neon pattern)
-    GRANT app_user TO postgres;
+    GRANT app_user TO CURRENT_USER;
   `);
 
-  const appUrl = rootUrl
-    .replace("postgres://postgres:postgres@", "postgres://app_user:app_user@");
+  const appUrl = pg.appUrl;
   db = createDb(appUrl, { max: 5 });
 
   // Owner DB: connects as postgres (BYPASSRLS) but withRLS does SET LOCAL ROLE app_user
@@ -101,7 +94,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await container?.stop();
+  await pg?.stop();
 }, 60_000);
 
 // ---------------------------------------------------------------------------
