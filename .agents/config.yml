@@ -1,0 +1,23 @@
+# Read by the agent harness (trankly/agent-harness) from main, so a branch can't
+# change its own rules. An issue labelled `agent:ready` by an allowlisted account
+# is planned, built, verified and merged to main with no human step. A merge to
+# main deploys hosted Koji, migrations included.
+instructions: AGENTS.md
+setup:
+  - "pnpm install --frozen-lockfile"
+  - "pnpm --filter @koji/score build"
+  - "pip install -q -e '.[dev]'"
+tests:
+  # What CI runs (ci.yml, ts-ci.yml). The harness containers have no Docker, so the
+  # database tests get a server from the image's test-postgres instead of
+  # Testcontainers; each test file still gets its own database on it.
+  fast:
+    - "ruff check cli/ services/ tests/ && ruff format --check cli/ services/ tests/"
+    - "pytest -q -m 'not slow'"
+    - "test-postgres 5436 koji && KOJI_TEST_DATABASE_URL=postgresql://koji@127.0.0.1:5436/koji pnpm -r test"
+queue:
+  batch: 8
+  wait_m: 30
+forbidden_paths:
+  - ".github/**"
+  - ".agents/**"

@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
     "./rls": "./src/rls.ts",
-    "./migrate": "./src/migrate.ts"
+    "./migrate": "./src/migrate.ts",
+    "./test-database": "./src/test-database.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

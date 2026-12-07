@@ -10,15 +10,14 @@
  */
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { startTestDatabase, type TestDatabase } from "@koji/db/test-database";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { createDb, schema, type Db } from "@koji/db";
-import { runMigrations } from "@koji/db/migrate";
 import type { Env } from "../env";
 import { projects } from "./projects";
 
-let container: StartedPostgreSqlContainer;
+let pg: TestDatabase;
 let db: Db;
 
 const tenant = randomUUID();
@@ -52,10 +51,8 @@ function app() {
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer("postgres:16-alpine")
-    .withDatabase("koji_test").withUsername("postgres").withPassword("postgres").start();
-  await runMigrations(container.getConnectionUri());
-  db = createDb(container.getConnectionUri(), { max: 4 });
+  pg = await startTestDatabase();
+  db = createDb(pg.url, { max: 4 });
 
   await db.execute(sql`INSERT INTO tenants (id, slug, display_name) VALUES (${tenant}::uuid, 't', 'T')`);
   for (const [id, email] of [[owner, "o@x.com"], [alice, "alice@x.com"], [bob, "bob@x.com"], [adminUser, "admin@x.com"], [carol, "carol@x.com"]] as const) {
@@ -68,7 +65,7 @@ beforeAll(async () => {
   await db.execute(sql`INSERT INTO memberships (tenant_id, user_id, roles, project_restricted) VALUES (${tenant}::uuid, ${adminUser}::uuid, ${"{tenant-admin}"}, false)`);
 }, 120_000);
 
-afterAll(async () => { await container?.stop(); }, 60_000);
+afterAll(async () => { await pg?.stop(); }, 60_000);
 
 beforeEach(async () => {
   // Reset alice/bob to restricted with no grants, carol to unrestricted, each run.

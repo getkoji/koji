@@ -12,11 +12,10 @@
  * time, so "configured" and "actually used" silently disagreed.
  */
 import { randomUUID } from "node:crypto";
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { startTestDatabase, type TestDatabase } from "@koji/db/test-database";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { createDb, type Db } from "@koji/db";
-import { runMigrations } from "@koji/db/migrate";
 import { pickActiveTenantModel, resolveExtractEndpoint } from "./resolve-endpoint";
 import { pickActiveParseEndpoint } from "../parse/resolve-tenant-parse";
 import { encrypt } from "../crypto/envelope";
@@ -26,7 +25,7 @@ import { encrypt } from "../crypto/envelope";
 const MASTER_KEY = "a".repeat(64);
 process.env.KOJI_MASTER_KEY = MASTER_KEY;
 
-let container: StartedPostgreSqlContainer;
+let pg: TestDatabase;
 let rootDb: Db;
 let db: Db; // app_user connection — RLS enforced, as in production
 
@@ -36,13 +35,8 @@ const project = randomUUID();
 const otherProject = randomUUID();
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer("postgres:16-alpine")
-    .withDatabase("koji_test")
-    .withUsername("postgres")
-    .withPassword("postgres")
-    .start();
-  const rootUrl = container.getConnectionUri();
-  await runMigrations(rootUrl);
+  pg = await startTestDatabase();
+  const rootUrl = pg.url;
   rootDb = createDb(rootUrl, { max: 2 });
   await rootDb.execute(sql`
     DO $$ BEGIN
@@ -53,9 +47,9 @@ beforeAll(async () => {
     GRANT USAGE ON SCHEMA public TO app_user;
     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
-    GRANT app_user TO postgres;
+    GRANT app_user TO CURRENT_USER;
   `);
-  db = createDb(rootUrl.replace("postgres://postgres:postgres@", "postgres://app_user:app_user@"), {
+  db = createDb(pg.appUrl, {
     max: 5,
   });
 
@@ -72,7 +66,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  await container?.stop();
+  await pg?.stop();
 }, 60_000);
 
 beforeEach(async () => {
